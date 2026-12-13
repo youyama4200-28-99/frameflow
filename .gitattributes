@@ -1,0 +1,8 @@
+# Preserve the byte representation used by the fixed mpv inventory hashes.
+/docs/mpv-msys2-pe-inventory.json text eol=crlf
+/docs/mpv-msys2-source-notices-inventory.json text eol=crlf
+/docs/mpv-msys2-0.42.0-2.cdx.json text eol=lf
+/docs/mpv-msys2-openssl-3.6.5-1.json text eol=lf
+/docs/mpv-msys2-0.42.0-2-openssl-3.6.5-1.cdx.json text eol=lf
+/docs/mpv-msys2-openssl4-source-inventory.json text eol=lf
+/docs/mpv-msys2-0.42.0-2-openssl-4.1.1-2.cdx.json text eol=lf
