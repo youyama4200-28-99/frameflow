@@ -103,6 +103,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -943,6 +944,12 @@ private fun LibraryScreen(services: AppServices, pictureInPicture: Boolean, init
                                 MenuOption("視聴履歴", libraryView == LibraryView.HISTORY) {
                                     selectView(LibraryView.HISTORY)
                                 }
+                                MenuOption("視聴途中", libraryView == LibraryView.IN_PROGRESS) {
+                                    selectView(LibraryView.IN_PROGRESS)
+                                }
+                                MenuOption("視聴済み", libraryView == LibraryView.COMPLETED) {
+                                    selectView(LibraryView.COMPLETED)
+                                }
                                 MenuOption("未視聴", libraryView == LibraryView.UNWATCHED) {
                                     selectView(LibraryView.UNWATCHED)
                                 }
@@ -1050,6 +1057,9 @@ private fun LibraryScreen(services: AppServices, pictureInPicture: Boolean, init
                 // LazyVerticalGrid at 0x0 while a SwingPanel is being resized can
                 // cancel Desktop Compose rendering and leave the window white.
                 val menuWidth = menuOpenWidth
+                val visibleMenuWidth = (menuWidth * menuReveal.coerceIn(0f, 1f)).roundToInt()
+                // A native desktop video surface can paint over the Compose menu.
+                val playerStart = if (desktopLibrary && !expandedPlayer) visibleMenuWidth else 0
                 val preferredPlayerWidth = when {
                     expandedPlayer -> width
                     playerCollapsed -> 58.dp.roundToPx()
@@ -1060,7 +1070,7 @@ private fun LibraryScreen(services: AppServices, pictureInPicture: Boolean, init
                 val playerPadding = if (overlay) 0 else 8.dp.roundToPx() * 2
                 val footerHeight = if (overlay) 0 else if (playerSnapshot.error == null) 54.dp.roundToPx() else 62.dp.roundToPx()
                 val verticalChrome = playerPadding + footerHeight
-                val playerWidth = if (expandedPlayer || playerCollapsed) {
+                val normalPlayerWidth = if (expandedPlayer || playerCollapsed) {
                     preferredPlayerWidth.coerceAtMost(width)
                 } else {
                     // Reserve room to move a portrait mini-player even in a landscape window.
@@ -1071,6 +1081,8 @@ private fun LibraryScreen(services: AppServices, pictureInPicture: Boolean, init
                     if (overlay) floatingSize.measure(automatic, width, height, floatingAspectRatio, 300.dp.roundToPx())
                     else automatic
                 }
+                // Apply the temporary limit after calculating the user's floating size.
+                val playerWidth = normalPlayerWidth.coerceAtMost(width - playerStart)
                 val playerHeight = when {
                     expandedPlayer -> height
                     playerCollapsed -> 58.dp.roundToPx().coerceAtMost(height)
@@ -1085,11 +1097,13 @@ private fun LibraryScreen(services: AppServices, pictureInPicture: Boolean, init
                 val player = children[2].measure(Constraints.fixed(playerWidth, playerHeight))
                 layout(width, height) {
                     if (!expandedPlayer) browse.placeRelative(browseStart, 0)
-                    if (!expandedPlayer && menuReveal > 0f) {
-                        menu.placeRelative((-(menuOpenWidth * (1f - menuReveal))).roundToInt(), 0)
+                    if (!expandedPlayer && visibleMenuWidth > 0) {
+                        // Android keeps its controls at full size and puts the menu above them.
+                        menu.placeRelative(visibleMenuWidth - menuWidth, 0, zIndex = if (desktopLibrary) 0f else 1f)
                     }
-                    val x = if (expandedPlayer) 0 else (width - playerWidth - margin +
-                        playerPanelUiState.dragOffsetX.roundToInt()).coerceIn(0, (width - playerWidth).coerceAtLeast(0))
+                    val maxPlayerX = width - playerWidth
+                    val x = if (expandedPlayer) 0 else (maxPlayerX - margin +
+                        playerPanelUiState.dragOffsetX.roundToInt()).coerceIn(playerStart, maxPlayerX)
                     val y = if (expandedPlayer) 0 else (height - playerHeight - margin +
                         playerPanelUiState.dragOffsetY.roundToInt()).coerceIn(0, (height - playerHeight).coerceAtLeast(0))
                     if (overlay && !expandedPlayer && !playerCollapsed) {
@@ -1818,10 +1832,11 @@ private fun MenuOption(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
+    val selectionSemantics = if (selected) Modifier.semantics { this.selected = true } else Modifier
     Surface(
         color = if (selected) Cyan.copy(alpha = .16f) else Color.Transparent,
         shape = RoundedCornerShape(10.dp),
-        modifier = Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).then(selectionSemantics),
     ) {
         Text(
             label,
