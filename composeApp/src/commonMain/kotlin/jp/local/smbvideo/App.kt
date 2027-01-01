@@ -139,6 +139,7 @@ import jp.local.smbvideo.presentation.player.PlayerPanelUiState
 import jp.local.smbvideo.presentation.player.PlayerPanelViewModel
 import jp.local.smbvideo.presentation.player.PlaybackVolumeControl
 import jp.local.smbvideo.presentation.player.PlaybackControlsOverlay
+import jp.local.smbvideo.presentation.menu.LibraryListTotalsDialog
 import jp.local.smbvideo.presentation.menu.LibraryMenuIntent
 import jp.local.smbvideo.presentation.menu.LibraryMenuSection
 import jp.local.smbvideo.presentation.menu.LibraryMenuViewModel
@@ -203,6 +204,7 @@ private fun LibraryScreen(services: AppServices, pictureInPicture: Boolean, init
     var removingSource by remember { mutableStateOf<ScanSource?>(null) }
     var connectionError by remember { mutableStateOf<String?>(null) }
     var showPlaylistDialog by remember { mutableStateOf(false) }
+    var showLibraryListTotals by remember { mutableStateOf(false) }
     var isScanning by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("ライブラリを読み込み中…") }
     var queue by remember { mutableStateOf<List<VideoAsset>>(emptyList()) }
@@ -264,7 +266,9 @@ private fun LibraryScreen(services: AppServices, pictureInPicture: Boolean, init
     // player alive but shrink its native surface while a dialog needs focus.
     var showSettings by remember { mutableStateOf(false) }
     var settingsPage by remember { mutableStateOf(SettingsPage.PLAYBACK) }
-    val dialogVisible = pendingDeletion != null || genreEditor != null || showPlaylistDialog || showConnection || showThumbnailSettings || removingSource != null || analysisVideo != null || genreBatchSource != null
+    val dialogVisible = pendingDeletion != null || genreEditor != null || showPlaylistDialog ||
+        showLibraryListTotals || showConnection || showThumbnailSettings || removingSource != null ||
+        analysisVideo != null || genreBatchSource != null
     val playerCollapsed = playerMinimized || dialogVisible || showSettings
     var playbackBackendOptions by remember { mutableStateOf(platformPlaybackBackendOptions()) }
     var playbackBackendId by remember { mutableStateOf(platformSelectedPlaybackBackend()) }
@@ -915,7 +919,20 @@ private fun LibraryScreen(services: AppServices, pictureInPicture: Boolean, init
                         state = menuListState,
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        item(key = "menu-title") { Text("メニュー", fontSize = 23.sp, fontWeight = FontWeight.Bold) }
+                        item(key = "menu-title") {
+                            if (desktopLibrary) {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text("メニュー", Modifier.weight(1f), fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                                    TextButton(onClick = { showLibraryListTotals = true }) { Text("一覧の集計") }
+                                }
+                            } else {
+                                Text("メニュー", fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
                         if (!desktopLibrary) item(key = "menu-search") {
                             OutlinedTextField(
                                 value = query,
@@ -1106,16 +1123,25 @@ private fun LibraryScreen(services: AppServices, pictureInPicture: Boolean, init
                     shape = RoundedCornerShape(8.dp),
                     shadowElevation = 5.dp,
                 ) {
-                    IconButton(
-                        onClick = { libraryOpen = !libraryOpen },
-                        modifier = Modifier.size(48.dp)
-                            .semantics { contentDescription = "ライブラリメニュー" },
-                    ) { HamburgerGlyph() }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = { libraryOpen = !libraryOpen },
+                            modifier = Modifier.size(48.dp)
+                                .semantics { contentDescription = "ライブラリメニュー" },
+                        ) { HamburgerGlyph() }
+                        // Keep the action above the floating player in short windows.
+                        if (libraryOpen) {
+                            TextButton(onClick = { showLibraryListTotals = true }) { Text("一覧の集計") }
+                        }
+                    }
                 }
             }
         }
     }
 
+    if (showLibraryListTotals) {
+        LibraryListTotalsDialog(filtered, onDismiss = { showLibraryListTotals = false })
+    }
     analysisVideo?.let { video ->
         jp.local.smbvideo.presentation.menu.HighlightAnalysisDialog(services, video,
             onDismiss = { analysisVideo = null },
